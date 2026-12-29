@@ -276,6 +276,19 @@ class FactsTest(unittest.TestCase):
         self.check("washer", "black jeans", 2, temp=[30], spin=[800])
         self.check("washer", "white shirt and black shirt", 2, spin=None)
 
+    def test_cooking_time_follows_the_weight(self):
+        for question, time in (("Whole chicken, 1.5 kg", "60-75 min"), ("whole chicken 2 kg", "80-95 min"), ("Roast lamb, 2kg", "90 min"),
+                               ("1500 g whole chicken", "60-75 min"), ("Two salmon fillets", "12-15 min"), ("chicken pieces", "35-45 min")):
+            with self.subTest(question):
+                facts, allowed, split = look_up("oven", question)
+                self.assertEqual(allowed["time"], [time])
+                self.assertIn(time, facts[0])
+                self.assertNotIn("per extra", facts[0])
+                self.assertFalse(split)
+        for question in ("whole chicken", "roast beef", "frozen pizza", "salmon and roast potatoes"):  # no single right time
+            with self.subTest(question):
+                self.assertNotIn("time", look_up("oven", question)[1])
+
     def test_every_setting_is_one_the_page_can_show(self):
         for appliance, entries in FACTS.items():
             for _, _, settings, fact in entries:

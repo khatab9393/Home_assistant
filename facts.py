@@ -119,6 +119,33 @@ FAN = re.compile(r"\b(fan|convection)\b", re.I)
 OTHER_WAY = re.compile(r"\b(grill|broil|air ?fry\w*)\b", re.I)  # the oven facts don't cover these
 
 
+WEIGHT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(kg|kilos?|kilograms?|g|grams?|lbs?|pounds?)\b", re.I)
+PER_KG = re.compile(r"about (\d+)(?:-(\d+))? min per kg")
+WHOLE_CHICKEN = "Whole chicken of 1.5 kg: 200 °C, 60-75 min. Add about 20 min per extra 500 g."
+
+
+def for_weight(fact, text):
+    """Work out the cooking time for the weight in the question. A small model gets this sum wrong."""
+    found = WEIGHT.search(text)
+    if not found:
+        return fact
+    unit = found[2].lower()
+    kg = float(found[1].replace(",", ".")) * (1 if unit[0] == "k" else 0.001 if unit[0] == "g" else 0.454)
+    if not 0.3 <= kg <= 10:
+        return fact
+    near_5 = lambda minutes: 5 * round(minutes / 5)
+    if fact.startswith(WHOLE_CHICKEN) and kg >= 1.5:
+        extra = near_5((kg - 1.5) * 40)
+        return fact.replace(WHOLE_CHICKEN, f"Whole chicken of {kg:.2g} kg: 200 °C, {60 + extra}-{75 + extra} min.")
+    return PER_KG.sub(lambda m: "-".join(str(near_5(int(n) * kg)) for n in m.groups() if n) + f" min for {kg:.2g} kg", fact)
+
+
+def only_time(fact):
+    """The one cooking time a fact gives, or None when it gives several or depends on the weight."""
+    times = re.findall(r"(\d+(?:-\d+)?) min\b", fact)
+    return times[0] + " min" if len(times) == 1 and " per kg" not in fact else None
+
+
 def look_up(appliance, text):
     """Facts that match the text, the settings they all allow, and whether they need different settings."""
     found, blocked = [], set()
@@ -127,7 +154,7 @@ def look_up(appliance, text):
         if groups & blocked or not words.search(text):
             continue
         blocked |= groups
-        found.append((settings, fact))
+        found.append((settings, for_weight(fact, text) if appliance == "oven" else fact))
     facts = [f for _, f in found]
     if appliance == "oven" and OTHER_WAY.search(text):
         return facts, {}, False
@@ -135,6 +162,8 @@ def look_up(appliance, text):
     for field in {f for s, _ in found for f in s}:
         lists = [s[field] for s, _ in found if field in s]
         allowed[field] = [v for v in lists[0] if all(v in x for x in lists)]
+    if appliance == "oven" and len(found) == 1 and only_time(facts[0]):
+        allowed["time"] = [only_time(facts[0])]
     if FAN.search(text):
         facts, allowed = use_fan(facts, allowed)
     if "hand wash" in text.lower() and "Hand wash" in allowed.get("cycle", []):
