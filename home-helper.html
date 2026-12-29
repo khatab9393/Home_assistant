@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Helper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f2527'/%3E%3Ccircle cx='16' cy='17' r='9' fill='%23fff'/%3E%3Ccircle cx='16' cy='17' r='6' fill='%237d8588'/%3E%3C/svg%3E">
+<style>
+/* A quiet showroom: neutral wall, real materials, and light as the only colour. */
+:root{
+  --wall:#c9cccd;--wall-hi:#f1f2f2;--wall-lo:#a9adaf;--joint:rgb(30 36 40/.13);--floor:#8b8f91;--floor-lo:#6d7173;
+  --sheet:#f8f9f9;--field:#fff;--hush:#e9ebec;--ink:#1a1e20;--soft:#565d61;--line:#d5d9db;--act:#1f2527;--on-act:#fff;--warn:#a3342a;
+  --display:"Segoe UI Variable Display","SF Pro Display","Segoe UI",system-ui,sans-serif;
+  --text:"Segoe UI Variable Text","SF Pro Text","Segoe UI",system-ui,sans-serif;
+  color-scheme:light}
+:root[data-theme=dark]{
+  --wall:#2b2f31;--wall-hi:#5a6063;--wall-lo:#191c1d;--joint:rgb(0 0 0/.4);--floor:#1b1e1f;--floor-lo:#0f1112;
+  --sheet:#16191a;--field:#202425;--hush:#292e30;--ink:#eef0f1;--soft:#a7afb3;--line:#343a3d;--act:#e8ebec;--on-act:#16191a;--warn:#e8897d;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--sheet);color:var(--ink);font:16px/1.6 var(--text);overflow:hidden}
+button,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,p{margin:0}
+h1,h2{font-family:var(--display);font-weight:500;line-height:1.15;letter-spacing:-.02em}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.icon{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;border-radius:10px;background:transparent}
+.icon:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* Home: one wall, three machines */
+#home{height:100%;position:relative;background:linear-gradient(var(--wall),var(--wall-lo))}
+.top{position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) clamp(16px,3vw,40px) 0;pointer-events:none}
+.top>*{pointer-events:auto}
+.top h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin-right:auto}
+.state{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.state i{width:8px;height:8px;border-radius:50%;background:#c98a16;flex:none}
+.state.ok i{background:#2c9a5c}.state.bad i{background:#c4392c}
+#bays{height:100%;display:grid;grid-template-columns:1.06fr 1fr 1fr}
+.unit{position:relative;min-width:0;min-height:0;border:0;padding:0;background:none;text-align:left;display:flex;flex-direction:column}
+.unit+.unit::before{content:"";position:absolute;inset:0 auto 13% 0;width:1px;background:var(--joint);box-shadow:1px 0 rgb(255 255 255/.16)}
+.unit:focus-visible{outline-offset:-8px}
+.pool{position:absolute;inset:0 0 13%;background:radial-gradient(75% 100% at 50% 0,var(--wall-hi),color-mix(in srgb,var(--wall-hi) 62%,transparent) 28%,color-mix(in srgb,var(--wall-hi) 22%,transparent) 56%,transparent 88%);opacity:.8;transition:opacity .5s;animation:lamp 1s both ease-out;animation-delay:calc(var(--i)*.16s)}
+@keyframes lamp{from{opacity:0}}
+.unit:hover .pool,.unit:focus-visible .pool{opacity:1}
+:root[data-theme=dark] .unit:hover .pool{filter:brightness(1.18)}
+.ground{position:absolute;inset:87% 0 0;background:linear-gradient(var(--floor),var(--floor-lo))}
+.name{position:relative;padding:clamp(76px,12vh,124px) clamp(18px,3vw,40px) 0;display:block}
+.name b{display:block;font:500 clamp(27px,2.7vw,42px)/1.12 var(--display);letter-spacing:-.025em}
+.name span{display:block;font-size:clamp(15px,1.15vw,17px);line-height:1.45;margin-top:8px;max-width:27ch;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+.spot{position:absolute;inset:auto 0 10%;height:64%;display:flex;justify-content:center;align-items:flex-end}
+.unit[data-k=oven] .spot,.unit[data-k=washer] .spot{height:46%}
+.app{display:block;height:100%;width:auto;max-width:86%;overflow:visible;-webkit-box-reflect:below -1px linear-gradient(transparent 84%,rgb(0 0 0/.2))}
+
+/* Machines */
+.dl,.dr{transform-box:fill-box;transition:transform .7s cubic-bezier(.3,.8,.25,1)}
+.dl{transform-origin:0 50%}.dr{transform-origin:100% 50%}
+.unit:hover .dl,.unit:focus-visible .dl,.working .dl,.answered .dl{transform:scaleX(.16)}
+.unit:hover .dr,.unit:focus-visible .dr,.working .dr,.answered .dr{transform:scaleX(.16)}
+.flare{fill:#9da2a5;opacity:0;transition:opacity .35s}.unit:hover .flare,.unit:focus-visible .flare,.working .flare,.answered .flare{opacity:1}
+.dim{opacity:.66;transition:opacity .5s}.glow{opacity:0;transition:opacity .5s}
+.unit:hover .dim,.unit:focus-visible .dim,.working .dim,.answered .dim{opacity:.04}
+.unit:hover .glow,.unit:focus-visible .glow,.answered .glow{opacity:.9}
+.working .glow{animation:heat 1.4s ease-in-out infinite alternate}
+@keyframes heat{from{opacity:.45}to{opacity:1}}
+.drum{transform-box:view-box;transform-origin:180px 250px}
+.unit:hover .drum,.unit:focus-visible .drum{animation:spin 3.4s linear infinite}
+.working .drum{animation:spin 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lcd{font:400 19px var(--display);fill:#f1f7fb;text-anchor:middle;letter-spacing:.02em}
+
+/* Conversation */
+#chat{position:fixed;inset:0;display:grid;grid-template-columns:clamp(270px,27vw,370px) 1fr}
+.side{position:relative;z-index:1;min-height:0;background:radial-gradient(110% 80% at 50% 0,var(--wall-hi),transparent 78%),linear-gradient(var(--wall),var(--wall-lo));border-right:1px solid var(--joint)}
+.side header{position:relative;z-index:2;display:flex;align-items:center;gap:4px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0 10px}
+.side h2{font-size:23px}
+.side .ground{inset:84% 0 0}
+.stand{position:absolute;inset:auto 0 12%;height:min(58%,500px);display:flex;justify-content:center;align-items:flex-end}
+.stand .app{max-width:78%}
+.stand[data-k=oven],.stand[data-k=washer]{height:min(42%,360px)}
+.talk{background:var(--sheet);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.log{flex:1;overflow-y:auto;padding:36px clamp(16px,4vw,56px) 16px;display:flex;flex-direction:column;gap:26px}
+.log>*{width:100%;max-width:720px;margin-inline:auto}
+.intro{margin-block:auto}
+.intro h2{font-size:clamp(28px,3vw,40px)}
+.intro p{color:var(--soft);margin:12px 0 22px;max-width:54ch}
+.tries{display:flex;flex-direction:column;align-items:stretch;max-width:440px;border-top:1px solid var(--line)}
+.tries button{border:0;border-bottom:1px solid var(--line);background:none;padding:13px 4px;text-align:left}
+.tries button:hover{background:var(--hush)}
+.again{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 16px}
+.again:hover{border-color:var(--soft)}
+.q{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.q img{max-width:min(360px,85%);max-height:260px;border-radius:12px;display:block;box-shadow:0 1px 2px rgb(20 26 30/.2),0 12px 28px -12px rgb(20 26 30/.4)}
+.q p{background:var(--hush);padding:10px 16px;border-radius:14px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.a{overflow-wrap:anywhere}
+.a p{margin:0 0 12px}.a .lead{font:400 21px/1.45 var(--display);letter-spacing:-.008em}
+.a ul{margin:0 0 14px;padding-left:18px}.a li{margin:7px 0;padding-left:4px}.a li::marker{color:var(--soft)}
+.a small{color:var(--soft);font-size:13px}
+.set{display:flex;flex-wrap:wrap;gap:14px 0;margin:4px 0 20px;padding:16px 0;border-block:1px solid var(--line)}
+.set div{padding-right:28px;margin-right:28px;border-right:1px solid var(--line)}
+.set div:last-child{border:0;padding:0;margin:0}
+.set dt{color:var(--soft);font-size:13px;line-height:1.3}
+.set dd{margin:2px 0 0;font:400 clamp(23px,2.1vw,30px)/1.2 var(--display);letter-spacing:-.02em}
+.wait,.saw{color:var(--soft)}
+.a .care{background:var(--hush);border-radius:10px;padding:11px 15px;font-size:15px}
+.err p{color:var(--warn);margin-bottom:12px}
+.form{padding:8px clamp(12px,4vw,56px) calc(20px + env(safe-area-inset-bottom,0px))}
+.form>*{max-width:720px;margin-inline:auto}
+.row{display:flex;align-items:flex-end;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 10px 30px -18px rgb(20 26 30/.45)}
+.row:focus-within{border-color:var(--soft)}
+.row textarea{flex:1;min-width:0;resize:none;border:0;background:none;padding:10px 8px;line-height:24px;height:44px;max-height:140px;outline:none}
+.row textarea::placeholder{color:var(--soft);opacity:1}
+.row .go,.row .go:hover{background:var(--act);color:var(--on-act)}
+.row .go:disabled{background:var(--hush);color:var(--soft);cursor:default}
+.shot{display:flex;align-items:center;gap:12px;padding-bottom:10px;font-size:14px;color:var(--soft)}
+.shot img{height:64px;border-radius:8px;display:block}
+.drop{position:absolute;inset:14px;border:2px dashed var(--soft);border-radius:16px;background:color-mix(in srgb,var(--sheet) 92%,transparent);display:grid;place-items:center;font:500 25px var(--display);pointer-events:none;z-index:2}
+
+/* Camera and settings */
+#cam{position:fixed;inset:0;z-index:5;background:#000;display:flex;flex-direction:column}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain}
+#cam div{display:flex;justify-content:center;align-items:center;gap:32px;padding:18px 18px calc(22px + env(safe-area-inset-bottom,0px));color:#fff}
+#cam button{border:0;background:none;padding:12px 16px;border-radius:12px}
+#cam .snap{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #000;box-shadow:0 0 0 3px #fff;padding:0}
+#cam :focus-visible{outline-color:#fff}
+dialog{border:0;border-radius:16px;background:var(--sheet);color:var(--ink);padding:28px;width:min(430px,calc(100vw - 32px));box-shadow:0 30px 80px -20px rgb(0 0 0/.5)}
+dialog::backdrop{background:rgb(14 18 20/.5)}
+dialog h2{font-size:25px;margin-bottom:20px}
+dialog label{display:block;font-weight:600;margin-bottom:18px}
+dialog small{display:block;font-weight:400;color:var(--soft);margin-top:6px;line-height:1.4}
+dialog select{display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-weight:400}
+dialog .done{width:100%;border:0;border-radius:10px;background:var(--act);color:var(--on-act);padding:12px;font-weight:600}
+
+@media (max-width:820px){
+  #bays{grid-template-columns:1fr;grid-template-rows:1.15fr 1fr 1fr;padding-top:calc(58px + env(safe-area-inset-top,0px))}
+  .unit+.unit::before{inset:0 0 auto;width:auto;height:1px}
+  .unit{overflow:hidden}
+  .unit:first-child{overflow:visible}
+  .app{-webkit-box-reflect:unset}
+  .pool{inset:0;background:radial-gradient(84% 130% at 74% 0,var(--wall-hi),color-mix(in srgb,var(--wall-hi) 62%,transparent) 28%,color-mix(in srgb,var(--wall-hi) 22%,transparent) 56%,transparent 88%)}
+  .unit:first-child .pool{top:calc(-58px - env(safe-area-inset-top,0px))}
+  .ground{inset:90% 0 0}
+  .name{padding:clamp(16px,4vh,36px) 0 0 20px;width:56%}
+  .name b{font-size:26px}
+  .spot,.unit[data-k=oven] .spot,.unit[data-k=washer] .spot{inset:auto 0 6% 56%;height:86%}
+  #chat{grid-template-columns:1fr;grid-template-rows:92px 1fr}
+  .side{border-right:0;border-bottom:1px solid var(--joint);overflow:hidden}
+  .side header{height:100%;padding-top:env(safe-area-inset-top,0px)}
+  .side .ground{display:none}
+  .stand,.stand[data-k=oven],.stand[data-k=washer]{inset:8px 18px 0 auto;height:auto;width:88px}
+  .set div{padding-right:18px;margin-right:18px}
+  .set:has(div:nth-child(4)) div{border:0;padding:0;margin:0;flex:0 0 50%}
+  .state span{max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (min-width:821px) and (max-height:620px){.name{padding-top:62px}.name span{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.working .glow{opacity:.8}}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="steel"><stop offset="0" stop-color="#83888b"/><stop offset=".05" stop-color="#c3c7c9"/><stop offset=".28" stop-color="#b3b8ba"/><stop offset=".52" stop-color="#e6e8e9"/><stop offset=".76" stop-color="#aeb3b6"/><stop offset=".96" stop-color="#c0c4c6"/><stop offset="1" stop-color="#7b8083"/></linearGradient>
+<linearGradient id="fall" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#14181a" stop-opacity=".34"/></linearGradient>
+<linearGradient id="barV"><stop offset="0" stop-color="#6f7477"/><stop offset=".3" stop-color="#fafbfb"/><stop offset=".55" stop-color="#b9bdc0"/><stop offset="1" stop-color="#53585b"/></linearGradient>
+<linearGradient id="barH" x2="0" y2="1"><stop offset="0" stop-color="#8b9093"/><stop offset=".28" stop-color="#fdfdfd"/><stop offset=".6" stop-color="#aeb3b6"/><stop offset="1" stop-color="#4b5053"/></linearGradient>
+<linearGradient id="gloss" x2=".25" y2="1"><stop offset="0" stop-color="#3a3f42"/><stop offset=".3" stop-color="#16191a"/><stop offset="1" stop-color="#08090a"/></linearGradient>
+<linearGradient id="sheen" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="shade"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset=".6" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<linearGradient id="liner" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d3dce1"/></linearGradient>
+<linearGradient id="linerSide"><stop offset="0" stop-color="#a9b5bb"/><stop offset="1" stop-color="#dfe6e9"/></linearGradient>
+<radialGradient id="led" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="shelf" x2="0" y2="1"><stop offset="0" stop-color="#f7fcfd" stop-opacity=".95"/><stop offset="1" stop-color="#8fb0b8"/></linearGradient>
+<linearGradient id="milk"><stop offset="0" stop-color="#c6cdd1"/><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#b9c1c6"/></linearGradient>
+<linearGradient id="juice"><stop offset="0" stop-color="#b8650f"/><stop offset=".35" stop-color="#f6ac3c"/><stop offset="1" stop-color="#a9560b"/></linearGradient>
+<linearGradient id="jam"><stop offset="0" stop-color="#4e0f14"/><stop offset=".35" stop-color="#a8323a"/><stop offset="1" stop-color="#3f0a0f"/></linearGradient>
+<linearGradient id="green"><stop offset="0" stop-color="#1f3b2a"/><stop offset=".35" stop-color="#58835f"/><stop offset="1" stop-color="#1a3324"/></linearGradient>
+<radialGradient id="orange" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#ffd08a"/><stop offset=".45" stop-color="#ec8d25"/><stop offset="1" stop-color="#9a4a08"/></radialGradient>
+<radialGradient id="apple" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#f0a08e"/><stop offset=".45" stop-color="#b53027"/><stop offset="1" stop-color="#5d100d"/></radialGradient>
+<radialGradient id="lime" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#d5e6a0"/><stop offset=".45" stop-color="#7ba23c"/><stop offset="1" stop-color="#36541a"/></radialGradient>
+<radialGradient id="egg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fdeedd"/><stop offset=".55" stop-color="#dcb48f"/><stop offset="1" stop-color="#8f6646"/></radialGradient>
+<radialGradient id="roast" cx=".4" cy=".22" r=".85"><stop offset="0" stop-color="#f3c274"/><stop offset=".35" stop-color="#cc7f31"/><stop offset=".72" stop-color="#8a4517"/><stop offset="1" stop-color="#43200c"/></radialGradient>
+<radialGradient id="tater" cx=".4" cy=".28" r=".8"><stop offset="0" stop-color="#f6d58c"/><stop offset=".55" stop-color="#c78f36"/><stop offset="1" stop-color="#6a4314"/></radialGradient>
+<linearGradient id="cavity" x2="0" y2="1"><stop offset="0" stop-color="#4c443f"/><stop offset=".5" stop-color="#2c2623"/><stop offset="1" stop-color="#191513"/></linearGradient>
+<radialGradient id="heat" cx=".5" cy="0" r="1.05"><stop offset="0" stop-color="#ffe2ab" stop-opacity=".9"/><stop offset=".4" stop-color="#ffa646" stop-opacity=".48"/><stop offset="1" stop-color="#d9560f" stop-opacity=".12"/></radialGradient>
+<linearGradient id="enamel"><stop offset="0" stop-color="#b4babd"/><stop offset=".04" stop-color="#e9ebec"/><stop offset=".35" stop-color="#fdfdfd"/><stop offset=".7" stop-color="#eff1f1"/><stop offset=".97" stop-color="#d3d7d9"/><stop offset="1" stop-color="#a3a9ac"/></linearGradient>
+<linearGradient id="enamelFall" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a3135" stop-opacity=".2"/></linearGradient>
+<linearGradient id="chrome" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".22" stop-color="#a4aaad"/><stop offset=".42" stop-color="#eceeef"/><stop offset=".6" stop-color="#777d80"/><stop offset=".8" stop-color="#dfe2e3"/><stop offset="1" stop-color="#5a6063"/></linearGradient>
+<radialGradient id="tub" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#8f979b"/><stop offset=".7" stop-color="#5b6266"/><stop offset="1" stop-color="#23282a"/></radialGradient>
+<radialGradient id="cool" cx=".5" cy=".05" r=".95"><stop offset="0" stop-color="#eef7ff" stop-opacity=".7"/><stop offset=".6" stop-color="#cfe4f5" stop-opacity=".12"/><stop offset="1" stop-color="#cfe4f5" stop-opacity="0"/></radialGradient>
+<linearGradient id="clothA" x2=".6" y2="1"><stop offset="0" stop-color="#7d92a8"/><stop offset=".5" stop-color="#4a5f77"/><stop offset="1" stop-color="#26364a"/></linearGradient>
+<linearGradient id="clothB" x2=".5" y2="1"><stop offset="0" stop-color="#fbfaf7"/><stop offset=".6" stop-color="#d7d4cd"/><stop offset="1" stop-color="#96928a"/></linearGradient>
+<linearGradient id="clothC" x2=".5" y2="1"><stop offset="0" stop-color="#b98a86"/><stop offset=".6" stop-color="#86524f"/><stop offset="1" stop-color="#4c2a29"/></linearGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="softer" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>
+<clipPath id="port"><circle cx="180" cy="250" r="91"/></clipPath>
+<clipPath id="pane"><rect x="62" y="166" width="236" height="164" rx="5"/></clipPath>
+<pattern id="brush" width="256" height="256" patternUnits="userSpaceOnUse"><image id="grain" width="256" height="256"/></pattern>
+</defs></svg>
+
+<main id="home">
+  <div class="top"><h1>Home Helper</h1>
+    <span class="state" id="state" role="status"><i></i><span>Checking the AI</span></span>
+    <button class="icon" id="open-set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+  <div id="bays"></div>
+</main>
+
+<main id="chat" hidden>
+  <section class="side"><header>
+      <button class="icon" id="back" aria-label="Back to all appliances"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <h2 id="title"></h2></header>
+    <div class="ground"></div><div class="stand" id="stand"></div></section>
+  <section class="talk" id="talk">
+    <div class="log" id="log" role="log" aria-label="Conversation" tabindex="0"></div>
+    <div class="form">
+      <div class="shot" id="shot" hidden><img alt="Attached photo"><span>Photo attached</span><button class="icon" id="unshot" aria-label="Remove photo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="row">
+        <button class="icon" id="b-file" aria-label="Add a photo" title="Add a photo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></button>
+        <button class="icon" id="b-cam" aria-label="Take a photo" title="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+        <textarea id="ta" rows="1" aria-label="Your question"></textarea>
+        <button class="icon" id="b-new" aria-label="Clear this conversation" title="Clear this conversation" hidden><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7"/></svg></button>
+        <button class="icon go" id="go" aria-label="Send"></button>
+      </div><input type="file" id="file" accept="image/*" hidden></div>
+    <div class="drop" id="drop" hidden>Drop the photo here</div>
+  </section>
+</main>
+
+<div id="cam" hidden role="dialog" aria-label="Camera"><video id="vid" autoplay playsinline muted></video><div><button id="cam-x">Cancel</button><button class="snap" id="snap" aria-label="Take photo"></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">Cancel</button></div></div>
+
+<dialog id="set"><h2>Settings</h2>
+  <label>Answers from<select id="s-mode"><option value="ai">The AI on this computer</option><option value="tips">Built-in tips only</option></select><small>Built-in tips cover common foods and fabrics, and work without the AI.</small></label>
+  <label>AI model<select id="s-model"></select><small>Automatic picks a small model that can read photos.</small></label>
+  <label>Appearance<select id="s-theme"><option value="">Match this computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <button class="done" id="s-done">Done</button>
+</dialog>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const PHOTO_SIDE=1024;               // longest side sent to the model
+const ICON={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/></svg>'};
+
+/* ---- The appliances ----
+   Drawn as SVG so they can open, light up and show the answer. Shared gradients are in <defs> at the top of the page. */
+(()=>{ // brushed-metal grain, made once and tiled
+ const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+ for(let i=0;i<2600;i++){const y=Math.random()*256|0,x=Math.random()*256,l=50+Math.random()*200;
+  g.fillStyle=`rgb(${i%2?"255 255 255":"20 26 30"}/${.012+Math.random()*.032})`;g.fillRect(x,y,l,1);g.fillRect(x-256,y,l,1)}
+ $("#grain").setAttribute("href",c.toDataURL())})();
+const steel=(x,y,wd,ht,r=4)=>`<rect x="${x}" y="${y}" width="${wd}" height="${ht}" rx="${r}" fill="url(#steel)"/><rect x="${x}" y="${y}" width="${wd}" height="${ht}" rx="${r}" fill="url(#brush)"/><rect x="${x}" y="${y}" width="${wd}" height="${ht}" rx="${r}" fill="url(#fall)"/><rect x="${x+.75}" y="${y+.75}" width="${wd-1.5}" height="${ht-1.5}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".3"/>`;
+const upright=(x,y,h)=>`<rect x="${x+5}" y="${y+7}" width="11" height="${h}" rx="5" fill="#000" opacity=".34" filter="url(#soft)"/><rect x="${x+1}" y="${y+12}" width="8" height="10" fill="#54595c"/><rect x="${x+1}" y="${y+h-22}" width="8" height="10" fill="#54595c"/><rect x="${x}" y="${y}" width="10" height="${h}" rx="4" fill="url(#barV)"/>`;
+const rail=(x,y,l)=>`<rect x="${x+3}" y="${y+9}" width="${l}" height="12" rx="5" fill="#000" opacity=".36" filter="url(#soft)"/><rect x="${x+14}" y="${y+1}" width="12" height="9" fill="#54595c"/><rect x="${x+l-26}" y="${y+1}" width="12" height="9" fill="#54595c"/><rect x="${x}" y="${y}" width="${l}" height="11" rx="4.5" fill="url(#barH)"/>`;
+const ball=(x,y,r,f)=>`<ellipse cx="${x}" cy="${y+r-1}" rx="${r}" ry="3" fill="#33424a" opacity=".3"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${f})"/>`;
+const jar=(x,y,wd,ht,f,lid="#3a4043")=>`<rect x="${x}" y="${y-ht}" width="${wd}" height="${ht}" rx="4" fill="url(#${f})"/><rect x="${x+3}" y="${y-ht+5}" width="3" height="${ht-11}" rx="1.5" fill="#fff" opacity=".5"/><rect x="${x-1}" y="${y-ht-6}" width="${wd+2}" height="8" rx="2" fill="${lid}"/>`;
+const knob=(x,y,r,a)=>`<circle cx="${x+1}" cy="${y+3}" r="${r+1}" fill="#000" opacity=".6"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#chrome)"/><circle cx="${x}" cy="${y}" r="${r*.78}" fill="url(#steel)"/><path d="M${x} ${y-r*.72}v${r*.5}" stroke="#1b1f21" stroke-width="2" stroke-linecap="round" transform="rotate(${a} ${x} ${y})"/>`;
+const ART={
+fridge:`<svg class="app" viewBox="0 0 320 608" aria-hidden="true">
+<ellipse cx="160" cy="606" rx="176" ry="11" fill="url(#shade)"/>
+<rect x="22" y="588" width="276" height="19" fill="#121415"/><rect x="8" y="6" width="304" height="586" rx="7" fill="#24282a"/>
+<rect x="15" y="13" width="290" height="374" rx="3" fill="url(#liner)"/>
+<path d="M15 13L40 36V366L15 387z" fill="url(#linerSide)"/><path d="M305 13L280 36V366L305 387z" fill="#bcc7cc"/>
+<rect x="70" y="17" width="180" height="6" rx="3" fill="#fff"/><rect x="15" y="13" width="290" height="190" fill="url(#led)"/>
+<g>${jar(58,128,28,62,"milk","#d9dee1")}<path d="M100 128V84q0-9 6-13V54h16v17q6 4 6 13v44z" fill="url(#juice)"/><rect x="104" y="49" width="20" height="8" rx="2" fill="#e8ecee"/><rect x="104" y="86" width="3" height="34" rx="1.5" fill="#fff" opacity=".5"/>
+${jar(146,128,26,34,"jam")}${jar(180,128,24,30,"green")}<path d="M216 128V74q0-7 5-10V46h12v18q5 3 5 10v54z" fill="url(#green)"/><rect x="220" y="41" width="14" height="8" rx="2" fill="#c9a24a"/>${jar(246,128,24,44,"milk")}</g>
+<g><path d="M52 213l4-16h86l4 16z" fill="#b5b0a6"/>${[66,84,102,120,134].map(x=>`<ellipse cx="${x}" cy="195" rx="8.5" ry="11" fill="url(#egg)"/>`).join("")}<path d="M52 213l3-10h88l3 10z" fill="#9b968c"/>
+<path d="M164 184h96q-2 29-28 29h-40q-26 0-28-29z" fill="#cfe0e6" opacity=".85"/><ellipse cx="212" cy="184" rx="48" ry="9" fill="#3f6a35"/>${ball(190,179,9,"lime")}${ball(210,175,11,"lime")}${ball(231,179,9,"apple")}${ball(246,182,6,"lime")}<path d="M164 184h96q-2 29-28 29h-40q-26 0-28-29z" fill="url(#sheen)"/></g>
+<g><rect x="54" y="262" width="92" height="35" rx="5" fill="#c8d5da"/><rect x="60" y="272" width="80" height="22" rx="3" fill="#b8643f"/><rect x="50" y="256" width="100" height="9" rx="4" fill="#46525a"/>${jar(168,297,30,38,"milk")}${jar(206,297,30,38,"jam","#c9ced0")}${jar(244,297,24,28,"juice")}</g>
+${[128,213,297].map(y=>`<rect x="20" y="${y}" width="280" height="6" fill="url(#shelf)"/><rect x="20" y="${y+6}" width="280" height="8" fill="#4d626b" opacity=".15"/>`).join("")}
+${ball(66,362,15,"orange")}${ball(97,363,14,"apple")}${ball(128,362,15,"orange")}${ball(160,364,13,"lime")}${ball(190,362,15,"apple")}${ball(222,364,13,"lime")}${ball(252,362,15,"orange")}
+<rect x="36" y="318" width="248" height="62" rx="5" fill="#dfecf1" opacity=".42"/><rect x="36.5" y="318.5" width="247" height="61" rx="5" fill="none" stroke="#fff" stroke-opacity=".8"/><rect x="120" y="324" width="80" height="6" rx="3" fill="#fff" opacity=".85"/>
+<g class="dl"><path class="flare" d="M12 12L158 4V12zM12 388L158 396V388z"/><rect x="150" y="12" width="10.5" height="376" fill="#1b1e20"/>${steel(12,10,146,380)}<path d="M34 10h34L40 390H12v-60z" fill="#fff" opacity=".1"/>${upright(138,112,200)}
+<rect x="42" y="92" width="66" height="34" rx="4" fill="url(#gloss)"/><rect x="42.5" y="92.5" width="65" height="33" rx="4" fill="none" stroke="#fff" stroke-opacity=".18"/><text class="lcd" x="75" y="115">4 °C</text></g>
+<g class="dr"><path class="flare" d="M308 12L162 4V12zM308 388L162 396V388z"/><rect x="159.5" y="12" width="10.5" height="376" fill="#1b1e20"/>${steel(162,10,146,380)}<path d="M262 10h30L250 390h-34z" fill="#fff" opacity=".12"/>${upright(172,112,200)}</g>
+${steel(12,395,296,192)}<path d="M200 395h44l-36 192h-44z" fill="#fff" opacity=".1"/>${rail(52,416,216)}</svg>`,
+oven:`<svg class="app" viewBox="0 0 360 449" aria-hidden="true">
+<ellipse cx="180" cy="448" rx="196" ry="10" fill="url(#shade)"/>
+<rect x="26" y="430" width="308" height="18" fill="#121415"/>
+${steel(10,30,340,404,5)}
+<rect x="4" y="17" width="352" height="15" rx="4" fill="#0d0f10"/><rect x="5" y="17.5" width="350" height="3" rx="1.5" fill="#fff" opacity=".42"/>
+<rect x="10" y="32" width="340" height="60" fill="url(#gloss)"/><path d="M10 32h150l-26 60H10z" fill="#fff" opacity=".05"/>
+${knob(46,62,16,-40)}${knob(92,62,16,0)}${knob(268,62,16,0)}${knob(314,62,16,50)}<text class="lcd clock" x="180" y="69">--:--</text>
+<rect x="10" y="92" width="340" height="3" fill="#0d0f10"/>
+${steel(15,98,330,268,4)}
+<rect x="30" y="142" width="300" height="212" rx="7" fill="url(#gloss)"/>
+<g clip-path="url(#pane)"><rect x="62" y="166" width="236" height="164" fill="url(#cavity)"/><path d="M62 166l26 18v128l-26 18z" fill="#000" opacity=".35"/><path d="M298 166l-26 18v128l26 18z" fill="#000" opacity=".42"/>
+<g stroke="#8d8680" stroke-width="1.5" opacity=".55"><path d="M70 214H290"/><path d="M66 302H294" stroke-width="3" stroke="#b5ada6"/></g>
+<path d="M92 282h176l-10 20H102z" fill="#1c2124"/><rect x="86" y="278" width="188" height="6" rx="3" fill="#5d666a"/>
+${ball(106,274,10,"tater")}${ball(126,276,9,"tater")}${ball(240,275,10,"tater")}${ball(257,276,9,"tater")}
+<path d="M116 280C108 246 136 218 178 217c44-1 72 24 66 63z" fill="url(#roast)"/>
+<path d="M214 280c-10-14-4-36 16-40 18-3 28 10 24 24-3 11-14 17-40 16z" fill="url(#roast)"/><path d="M247 250l17-13q-2-7 4-8 5-1 6 4 6 0 6 6 0 5-7 5l-18 15z" fill="url(#egg)"/>
+<path d="M128 280c-8-12-4-28 10-31 12-2 20 7 18 17-2 8-10 14-28 14z" fill="url(#roast)" opacity=".95"/>
+<path d="M146 234q20-13 48-9" stroke="#ffe9bd" stroke-width="7" stroke-linecap="round" fill="none" opacity=".6" filter="url(#soft)"/><path d="M224 247q9-5 17 1" stroke="#ffe9bd" stroke-width="4" stroke-linecap="round" fill="none" opacity=".6" filter="url(#soft)"/>
+<rect class="glow" x="62" y="166" width="236" height="164" fill="url(#heat)"/><rect class="dim" x="62" y="166" width="236" height="164" fill="#07090a"/></g>
+<rect x="62.5" y="166.5" width="235" height="163" rx="5" fill="none" stroke="#fff" stroke-opacity=".13"/>
+<path d="M37 142h112L78 354H37q-7 0-7-7V149q0-7 7-7z" fill="url(#sheen)" opacity=".6"/>
+${rail(40,113,280)}${steel(15,371,330,58,4)}<rect x="130" y="380" width="100" height="5" rx="2.5" fill="#2a2e30" opacity=".6"/></svg>`,
+washer:`<svg class="app" viewBox="0 0 360 449" aria-hidden="true">
+<ellipse cx="180" cy="448" rx="196" ry="10" fill="url(#shade)"/>
+<rect x="34" y="434" width="26" height="14" rx="2" fill="#1a1d1e"/><rect x="300" y="434" width="26" height="14" rx="2" fill="#1a1d1e"/>
+<rect x="10" y="14" width="340" height="424" rx="8" fill="url(#enamel)"/><rect x="10" y="14" width="340" height="424" rx="8" fill="url(#enamelFall)"/>
+<path d="M10 28h340" stroke="#8c9396" stroke-width="1.5"/><path d="M10 29.500h340" stroke="#fff"/><path d="M10 92h340" stroke="#a5abae"/><path d="M10 93h340" stroke="#fff" opacity=".9"/>
+<rect x="26" y="40" width="96" height="42" rx="4" fill="#fbfcfc" stroke="#b3b9bc"/><rect x="38" y="68" width="72" height="8" rx="4" fill="#c3c8ca"/><path d="M38 70h72" stroke="#8c9396" stroke-width="1.5" opacity=".7"/>
+<circle cx="170" cy="64" r="25" fill="#2b3134" opacity=".28" filter="url(#soft)"/>${knob(168,60,22,-35)}
+<rect x="214" y="42" width="120" height="38" rx="5" fill="url(#gloss)"/><path d="M219 42h46l-14 38h-32q-5 0-5-5V47q0-5 5-5z" fill="#fff" opacity=".06"/><text class="lcd" x="274" y="68">Ready</text>
+<circle cx="183" cy="258" r="134" fill="#2b3134" opacity=".34" filter="url(#softer)"/>
+<circle cx="180" cy="250" r="132" fill="url(#chrome)"/><circle cx="180" cy="250" r="126" fill="#50575a"/><circle cx="180" cy="250" r="124" fill="url(#gloss)"/>
+<circle cx="180" cy="250" r="95" fill="url(#chrome)" opacity=".75"/><circle cx="180" cy="250" r="91" fill="url(#tub)"/>
+<g clip-path="url(#port)"><g class="drum">
+<g fill="#22282b" opacity=".75">${[...Array(3)].map((_,r)=>[...Array(20+r*6)].map((_,i,a)=>{const t=i/a.length*6.2832+r*.1,d=48+r*15;return`<circle cx="${(180+d*Math.cos(t)).toFixed(1)}" cy="${(250+d*Math.sin(t)).toFixed(1)}" r="2.3"/>`}).join("")).join("")}</g>
+<g fill="#a4acb0">${[0,120,240].map(a=>`<path d="M172 162h16l5 24h-26z" transform="rotate(${a} 180 250)"/>`).join("")}</g>
+<path d="M94 268c8-30 44-34 62-20 20-16 34 4 26 26-4 30-30 58-54 56-26-6-40-34-34-62z" fill="url(#clothA)"/>
+<path d="M158 262c14-30 52-30 70-14 26-2 36 20 30 38-6 30-36 48-64 44-26-6-44-38-36-68z" fill="url(#clothB)"/>
+<path d="M136 298c16-20 42-20 56-6 18 2 20 18 14 32-20 18-50 18-66 6-8-10-10-22-4-32z" fill="url(#clothC)"/>
+<g fill="none" stroke-linecap="round" filter="url(#soft)"><path d="M106 272q22-16 44 4M112 296q18-14 34 2" stroke="#1d2b3c" stroke-width="6" opacity=".7"/><path d="M176 268q26-20 54 0M186 292q30-14 56 2" stroke="#8b877f" stroke-width="7" opacity=".75"/><path d="M148 308q20-12 42 2" stroke="#3a1d1c" stroke-width="6" opacity=".7"/><path d="M168 252q24-14 50-4M104 258q18-12 38-6" stroke="#fff" stroke-width="5" opacity=".5"/></g></g>
+<rect class="glow" x="85" y="155" width="190" height="190" fill="url(#cool)"/><rect class="dim" x="85" y="155" width="190" height="190" fill="#0b0e0f"/></g>
+<circle cx="180" cy="250" r="90" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="5" filter="url(#soft)"/>
+<path d="M104 226c8-34 36-58 74-60-30 12-50 34-58 66-3 12-19 8-16-6z" fill="#fff" opacity=".34" filter="url(#soft)"/><path d="M244 306q-18 24-46 30" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".2" filter="url(#soft)"/>
+<path d="M78 194a118 118 0 0 1 70-58" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".26" filter="url(#soft)"/>
+<path d="M286 216q12 34 0 68" stroke="#000" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M283 218q11 32 0 64" stroke="#7d8588" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M10 400h340" stroke="#a5abae"/><path d="M10 401h340" stroke="#fff" opacity=".8"/><rect x="274" y="408" width="56" height="20" rx="3" fill="none" stroke="#a5abae"/></svg>`};
+function tick(){const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});document.querySelectorAll(".clock").forEach(e=>e.textContent=t)}
+setInterval(tick,10000);
+
+const LABEL={place:"Keep in",keeps:"Keeps",shelf:"Shelf",temp:"Temperature",time:"Time",mode:"Mode",rack:"Rack",cycle:"Cycle",spin:"Spin"};
+const M={
+fridge:{n:"Fridge",d:"Where food goes and how long it keeps.",ask:"Ask about a food",
+ h:"What are you storing?",p:"Name a food or add a photo of it. You’ll get where to keep it, for how long, and how to tell it has gone off.",
+ tries:["How long does raw chicken last?","Do tomatoes belong in the fridge?","Is 3-day-old cooked rice safe?"]},
+oven:{n:"Oven",d:"Temperature, time and rack for any dish.",ask:"Ask about a dish",
+ h:"What are you cooking?",p:"Say what it is and roughly how much, or add a photo. You’ll get the temperature, time and rack, and how to check it’s done.",
+ tries:["Whole chicken, 1.5 kg","Two salmon fillets","Frozen pizza"]},
+washer:{n:"Washing machine",d:"Sorting, heat and cycle for your clothes.",ask:"Ask about clothes",
+ h:"What are you washing?",p:"Describe the clothes or add a photo of them. A photo of the care label works best.",
+ tries:["Black T-shirts","White cotton towels","Wool sweater"]}};
+
+/* ---- Built-in tips: settings, then the answer, then details ---- */
+const w=s=>new RegExp("\\b(?:"+s+")","i");
+const TIPS={
+fridge:[
+[w("tomato|banana|potato|onion|bread\\b|garlic|honey"),"SET | place: Counter\nKeep it out of the fridge.\n- Cold spoils the taste or texture: tomatoes turn mealy, bananas blacken, bread goes stale faster.\n- A cool, dry cupboard is best. Keep onions away from potatoes."],
+[w("avocado|mango|kiwi"),"SET | place: Counter, then fridge | keeps: 2-3 days ripe\nLet it ripen on the counter first.\n- Once ripe, move it to the fridge."],
+[w("(straw|rasp|blue|black)?berr(y|ies)"),"SET | place: Fridge | keeps: 2-3 days | shelf: Drawer\nKeep berries dry and cold.\n- Wash them just before eating.\n- Throw out any mouldy ones straight away."],
+[w("milk"),"SET | place: Fridge | keeps: 5-7 days open | shelf: Middle\nKeep milk on a shelf, not in the door.\n- The door is the warmest spot.\n- Sour smell or lumps mean it’s off."],
+[w("rice"),"SET | place: Fridge | keeps: 3-4 days | shelf: Middle\nCooked rice is safe only if it was chilled quickly.\n- Get it into the fridge within 1 hour.\n- Reheat once, until steaming hot.\n- If it sat out longer than 2 hours, throw it away."],
+[w("eggs?\\b"),"SET | place: Fridge | keeps: 3-5 weeks | shelf: Middle\nKeep eggs in their carton on a shelf.\n- Hard-boiled eggs keep 1 week."],
+[w("(cooked|leftover|soup|pasta|stew)"),"SET | place: Fridge | keeps: 3-4 days | shelf: Middle\nChill cooked food within 2 hours.\n- Use a sealed container.\n- Reheat until steaming hot."],
+[w("(chicken|turkey|poultry|mince|ground|fish|salmon|shrimp|prawn)"),"SET | place: Fridge | keeps: 1-2 days | shelf: Bottom\nUse it within 2 days or freeze it.\n- Keep it sealed on the bottom shelf so it can’t drip on other food.\n- Cooked, it keeps 3-4 days.\n- Sticky, slimy or sour-smelling means throw it away."],
+[w("(beef|steak|lamb|pork|meat)"),"SET | place: Fridge | keeps: 3-5 days | shelf: Bottom\nWhole cuts keep 3 to 5 days raw.\n- Minced meat keeps only 1-2 days.\n- Keep it sealed on the bottom shelf."]],
+oven:[
+[w("pizza"),"SET | temp: 220 °C | time: 12-15 min | mode: Conventional | rack: Low\nPreheat fully, then bake low in the oven.\n- Times are for frozen pizza. Fresh dough likes 250 °C for 8-10 min.\n- Done when the cheese bubbles and the base is brown."],
+[w("(breast)"),"SET | temp: 200 °C | time: 20-25 min | mode: Conventional | rack: Middle\nBake until 74 °C inside.\n- Rest it 5 minutes before cutting."],
+[w("chicken"),"SET | temp: 200 °C | time: 60-75 min | mode: Conventional | rack: Middle\nThat’s for a whole 1.5 kg chicken.\n- Pieces take 35-45 min.\n- Done at 74 °C in the thickest part, with clear juices.\n- Don’t rinse raw chicken: it spreads bacteria."],
+[w("(salmon|fish|cod|trout)"),"SET | temp: 200 °C | time: 12-15 min | mode: Conventional | rack: Middle\nBake until it flakes easily.\n- Done at 63 °C inside.\n- Thick pieces need a few minutes more."],
+[w("(cookie|biscuit)"),"SET | temp: 180 °C | time: 10-12 min | mode: Conventional | rack: Middle\nTake them out while the centres look soft.\n- They firm up as they cool."],
+[w("(potato|fries|chips)"),"SET | temp: 220 °C | time: 35-45 min | mode: Conventional | rack: Middle\nRoast in one layer and turn halfway.\n- Fries take 20-25 min."],
+[w("cake"),"SET | temp: 175 °C | time: 30-40 min | mode: Conventional | rack: Middle\nKeep the door shut for the first 25 minutes.\n- Done when a skewer comes out clean."]],
+washer:[
+[w("(wool|silk|cashmere|lace|delicate)"),"SET | temp: 30 °C | cycle: Wool | spin: 400-600 rpm\nWash gently and dry flat.\n- Use wool detergent and no softener.\n- Never tumble dry.\n- Check the label first: some say hand wash or dry clean."],
+[w("towel|sheet|bedding"),"SET | temp: 60 °C | cycle: Cotton | spin: 1200 rpm\nWash hot, with colours kept apart.\n- Skip softener on towels: it stops them absorbing."],
+[w("(jean|denim)"),"SET | temp: 30 °C | cycle: Cotton | spin: 800 rpm\nTurn jeans inside out and wash with darks.\n- Wash new denim alone the first few times: it bleeds."],
+[w("(sport|gym|synthetic|polyester)"),"SET | temp: 30 °C | cycle: Synthetic | spin: 800 rpm\nSkip softener on sportswear.\n- It clogs the fabric. Air dry."],
+[w("(black|dark)"),"SET | temp: 30 °C | cycle: Cotton | spin: 800 rpm\nWash darks together, inside out.\n- Use detergent for colours or blacks to slow fading."],
+[w("white"),"SET | temp: 40 °C | cycle: Cotton | spin: 1200 rpm\nWash whites only with whites.\n- Sheets and towels can take 60 °C."],
+[w("(colou?r|red|blue|green)"),"SET | temp: 30-40 °C | cycle: Cotton | spin: 1000 rpm\nWash colours together with colour detergent.\n- Wash new reds alone the first time."]]};
+function tip(k,q,photo){
+ const hit=photo?null:TIPS[k].find(t=>t[0].test(q));
+ const text=hit?hit[1]:photo?"The built-in tips can’t read photos.\n- Describe it in words, or switch to the AI in Settings.":"There’s no built-in tip for that.\n- Try one of the common items, or switch to the AI in Settings.";
+ const o={tips:[]};
+ for(const l of text.split("\n")){
+  if(l.startsWith("SET"))for(const p of l.split(" | ").slice(1)){const i=p.indexOf(": ");o[p.slice(0,i)]=p.slice(i+2)}
+  else if(l.startsWith("- "))o.tips.push(l.slice(2));else o.answer=l}
+ return o}
+
+/* ---- Saved settings ---- */
+let S={mode:location.protocol.startsWith("http")?"ai":"tips",model:"",theme:""};
+try{const saved=JSON.parse(localStorage.getItem("home-helper")||"{}");for(const k in S)if(typeof saved[k]==="string")S[k]=saved[k]}catch{}
+if(!location.protocol.startsWith("http"))S.mode="tips";
+const night=matchMedia("(prefers-color-scheme:dark)");
+function theme(){document.documentElement.dataset.theme=S.theme||(night.matches?"dark":"light")}
+night.addEventListener("change",theme);theme();
+function save(){try{localStorage.setItem("home-helper",JSON.stringify(S))}catch{}}
+
+/* ---- Is the AI there? ---- */
+function state(kind,text){$("#state").className="state "+kind;$("#state span").textContent=text}
+async function check(){
+ if(S.mode==="tips")return state("",location.protocol.startsWith("http")?"Built-in tips only":"Built-in tips only. Run server.py for the AI");
+ try{const r=await(await fetch("/api/status")).json();
+  $("#s-model").innerHTML='<option value="">Automatic</option>'+r.models.map(m=>`<option>${esc(m)}</option>`).join("");
+  if(!r.models.includes(S.model))S.model="";
+  $("#s-model").value=S.model;
+  if(!r.ok)return state("bad",r.error);
+  state("","Loading the AI");
+  state(await warm("fridge")?"ok":"bad",S.mode==="ai"?"AI ready":"");
+ }catch{state("bad","server.py isn’t running")}}
+/* Loads the model (and the appliance's instructions) before the first question is asked. */
+async function warm(k){try{return(await fetch("/api/warm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({appliance:k,model:S.model})})).ok}catch{return false}}
+
+/* ---- Moving between the kitchen and a conversation ---- */
+const talks={fridge:[],oven:[],washer:[]};   // each turn: {q, photo, a, error, secs}
+let cur=null,photo=null,job=null,stream=null;
+const still=matchMedia("(prefers-reduced-motion:reduce)");
+$("#bays").innerHTML=Object.keys(M).map((k,i)=>`<button class="unit" id="u-${k}" data-k="${k}" style="--i:${i}"><span class="pool"></span><span class="ground"></span><span class="name"><b>${M[k].n}</b><span>${M[k].d}</span></span><span class="spot">${ART[k]}</span></button>`).join("");
+$("#bays").onclick=e=>{const b=e.target.closest(".unit");if(b)location.hash=b.dataset.k};tick();
+function fly(el,from){ // move an appliance from where it just was to where it now stands
+ const to=el.getBoundingClientRect();if(still.matches||!from||!to.width)return;
+ const s=from.height/to.height;
+ el.animate([{transform:`translate(${from.left+from.width/2-to.left-to.width/2}px,${from.bottom-to.bottom}px) scale(${s})`,transformOrigin:"50% 100%"},{transform:"none",transformOrigin:"50% 100%"}],{duration:520,easing:"cubic-bezier(.3,.9,.3,1)"})}
+function route(){
+ const k=location.hash.slice(1),was=cur;if(k===was)return;
+ if(M[k]){
+  const from=$("#u-"+k+" svg").getBoundingClientRect();
+  cur=k;$("#home").hidden=true;$("#chat").hidden=false;
+  $("#title").textContent=M[k].n;$("#stand").dataset.k=k;$("#stand").innerHTML=ART[k];tick();$("#ta").placeholder=M[k].ask;document.title=M[k].n+" | Home Helper";
+  setPhoto(null);draw();fly($("#stand svg"),was?null:from);$("#ta").focus({preventScroll:true});
+  if(S.mode==="ai"&&!job)warm(k);
+ }else if(was){
+  const from=$("#stand svg").getBoundingClientRect();
+  cur=null;camStop();$("#chat").hidden=true;$("#home").hidden=false;document.title="Home Helper";
+  fly($("#u-"+was+" svg"),from);$("#u-"+was).focus({preventScroll:true})}}
+addEventListener("hashchange",route);
+$("#back").onclick=()=>{location.hash=""};
+addEventListener("keydown",e=>{if(e.key!=="Escape"||$("#set").open)return;if(!$("#cam").hidden)camStop();else if(cur)location.hash=""});
+
+/* ---- Showing the conversation ---- */
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inline=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*\*/g,"");
+function parse(text){ // the answer arrives as JSON a few letters at a time; read what is there so far
+ let str=false,esc=false,open=[],cut=0,cutOpen=[];
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(str){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==='"')str=false;continue}
+  if(c==='"')str=true;
+  else if(c==="{"||c==="["){open.push(c==="{"?"}":"]");cut=i+1;cutOpen=[...open]}
+  else if(c==="}"||c==="]")open.pop();
+  else if(c===","){cut=i;cutOpen=[...open]}}
+ const shut=o=>[...o].reverse().join("");
+ for(const t of[text+shut(open),(esc?text.slice(0,-1):text)+(str?'"':"")+shut(open),text.slice(0,cut)+shut(cutOpen)])
+  try{const o=JSON.parse(t);if(o&&typeof o==="object")return o}catch{}
+ return{}}
+const UNIT={temp:" °C",spin:" rpm"};
+function read(t){ // {set: what the display shows, lead, tips}
+ const o=t.o||parse(t.a),set={};
+ for(const k in LABEL){let v=o[k];if(v==null||v===""||v===0)continue;
+  v=typeof v==="number"?v+(UNIT[k]||""):String(v).trim();
+  if(v.length<32&&!/^(none|n\/a|unknown|mixed|not applicable|0\b.*|-+)$/i.test(v))set[k]=v.replace(/(\d)\s*-\s*(\d)/g,"$1–$2")}
+ let lead=typeof o.answer==="string"?o.answer:"";
+ if(t.done&&!lead)lead=t.a; // a model that ignored the format: show its words as they are
+ return{set,lead,tips:(t.tips||(Array.isArray(o.tips)?o.tips:[])).filter(x=>typeof x==="string"&&x.trim())}}
+function answer(t){
+ if(t.error)return`<div class="err"><p>${esc(t.error)}</p><button class="again">Try again</button></div>`;
+ const{set,lead,tips}=read(t),keys=Object.keys(set);
+ return(t.seen&&t.photo?`<p class="saw">I can see ${esc(t.seen.join(", "))}.</p>`:"")
+  +(keys.length?`<dl class="set">${keys.map(k=>`<div><dt>${LABEL[k]}</dt><dd>${esc(set[k])}</dd></div>`).join("")}</dl>`:"")
+  +(lead?`<p class="lead">${inline(lead)}</p>`:t.done?"":`<p class="wait">${keys.length?"Writing the answer":t.photo&&!t.seen?"Looking at the photo":"Thinking"}</p>`)
+  +(tips.length&&lead?`<ul>${tips.map(x=>`<li>${inline(x)}</li>`).join("")}</ul>`:"")
+  +(t.unchecked&&lead?`<p class="care">There’s no checked fact for this one, so look it up before relying on it.</p>`:"")
+  +(t.done&&t.secs?`<small>Answered in ${t.secs.toFixed(1)} seconds${t.note?". "+t.note:""}</small>`:"")}
+function draw(){
+ const m=M[cur],T=talks[cur];
+ $("#log").innerHTML=T.length?T.map(t=>`<div class="q">${t.photo?`<img src="${t.photo}" alt="Your photo">`:""}${t.q?`<p>${esc(t.q)}</p>`:""}</div><div class="a">${answer(t)}</div>`).join("")
+  :`<div class="intro"><h2>${m.h}</h2><p>${m.p}</p><div class="tries">${m.tries.map(x=>`<button>${x}</button>`).join("")}</div></div>`;
+ $("#log").scrollTop=1e9;machine();buttons()}
+function drawLast(){ // only the answer being written changes
+ const L=$("#log"),near=L.scrollHeight-L.scrollTop-L.clientHeight<90;
+ L.lastElementChild.innerHTML=answer(talks[cur].at(-1));if(near)L.scrollTop=1e9;machine()}
+function machine(){ // the drawn appliance shows what the answer says
+ const t=talks[cur].at(-1),svg=$("#stand svg"),set=t&&!t.error?read(t).set:{};
+ svg.classList.toggle("working",!!t&&!t.done&&!t.error);svg.classList.toggle("answered",!!t&&!!t.done);
+ const v=set.temp;
+ if(v&&v.length<10){const e=svg.querySelector(".lcd");e.classList.remove("clock");e.textContent=v}}
+function buttons(){const mine=job&&job.k===cur;
+ $("#go").innerHTML=mine?ICON.stop:ICON.send;$("#go").setAttribute("aria-label",mine?"Stop":"Send");
+ $("#go").disabled=!mine&&(!!job||(!$("#ta").value.trim()&&!photo));
+ $("#b-new").hidden=!talks[cur].length||!!mine}
+$("#log").onclick=e=>{
+ if(e.target.closest(".tries button"))send(e.target.textContent);
+ if(e.target.closest(".again")&&!job){const t=talks[cur].pop();send(t.q,t.photo)}};
+$("#b-new").onclick=()=>{talks[cur]=[];$("#stand").innerHTML=ART[cur];tick();draw();$("#ta").focus()};
+
+/* ---- Asking ---- */
+async function send(q=$("#ta").value.trim(),pic=photo){
+ if(job||(!q&&!pic))return;
+ const k=cur,t={q,photo:pic,a:"",done:false},T=talks[k],past=T.filter(x=>x.done&&!x.error&&x.a).slice(-4);
+ if(T.at(-1)?.error)T.pop();
+ T.push(t);const me=job={k,stop:new AbortController()};const began=performance.now();
+ $("#ta").value="";grow();setPhoto(null);draw();
+ let frame=0;const show=()=>{if(cur===k&&!frame)frame=requestAnimationFrame(()=>{frame=0;if(cur===k&&T.at(-1)===t)drawLast()})};
+ try{
+  if(S.mode==="tips")t.o=tip(k,q,pic)
+  else{
+   const lastPic=pic?null:past.findLast(x=>x.photo);
+   const messages=past.flatMap(x=>[{role:"user",content:x.q||(x===lastPic?"":"(photo)"),image:x===lastPic?x.photo:undefined},{role:"assistant",content:x.a}]);
+   messages.push({role:"user",content:q,image:pic||undefined});
+   let r;try{r=await fetch("/api/chat",{method:"POST",signal:me.stop.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({appliance:k,model:S.model,messages})})}
+   catch(e){throw e.name==="AbortError"?e:new Error("server.py isn’t running. Start it, then try again.")}
+   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"The server had a problem (HTTP "+r.status+").");
+   const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="",ended=false;
+   for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;
+    while((i=buf.indexOf("\n"))>=0){const d=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
+     if(d.error)throw new Error(d.error);
+     if(d.seen){t.seen=d.seen;show()}
+     if(d.tips)t.tips=d.tips;
+     if(d.unchecked)t.unchecked=true;
+     if(d.text){t.a+=d.text;show()}
+     if(d.done){ended=true;if(d.cut)t.note="It was cut short at the length limit"}}}
+   if(!ended)throw new Error("The connection dropped before the answer finished.");
+   if(!t.a.trim())throw new Error("The AI returned an empty answer.");
+   t.secs=(performance.now()-began)/1000}
+  t.done=true
+ }catch(e){
+  if(e.name==="AbortError"){t.done=true;if(!t.a.trim())T.splice(T.indexOf(t),1)}
+  else t.error=e.message}
+ cancelAnimationFrame(frame);job=null;
+ if(cur===k)draw();else if(cur)buttons()}
+$("#go").onclick=()=>{if(job&&job.k===cur)job.stop.abort();else send()};
+const grow=()=>{const a=$("#ta");a.style.height="44px";a.style.height=Math.min(140,a.scrollHeight)+"px"};
+$("#ta").oninput=()=>{grow();buttons()};
+$("#ta").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+
+/* ---- Photos: file, paste, drop, camera ---- */
+function setPhoto(p){photo=p;$("#shot").hidden=!p;if(p)$("#shot img").src=p;else $("#shot img").removeAttribute("src");$("#shot span").textContent="Photo attached";$("#unshot").hidden=!p;if(cur)buttons()}
+function note(text){$("#shot").hidden=false;$("#shot img").removeAttribute("src");$("#shot span").textContent=text;$("#unshot").hidden=false}
+function squeeze(src,wd,ht){const s=Math.min(1,PHOTO_SIDE/Math.max(wd,ht)),c=document.createElement("canvas");c.width=Math.round(wd*s);c.height=Math.round(ht*s);
+ const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality="high";g.drawImage(src,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.85)}
+async function take(f){if(!f)return;setPhoto(null);
+ try{const b=await createImageBitmap(f);setPhoto(squeeze(b,b.width,b.height));b.close();$("#ta").focus()}
+ catch{note("That file can’t be opened as a photo. Try a JPG or PNG.")}}
+$("#b-file").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{take(e.target.files[0]);e.target.value=""};
+$("#unshot").onclick=()=>{setPhoto(null);$("#ta").focus()};
+addEventListener("paste",e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith("image/"));if(f&&cur){e.preventDefault();take(f)}});
+let over=0;
+addEventListener("dragenter",e=>{e.preventDefault();if(cur){over++;$("#drop").hidden=false}});
+addEventListener("dragleave",()=>{if(cur&&--over<=0){over=0;$("#drop").hidden=true}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();over=0;$("#drop").hidden=true;if(cur)take(e.dataTransfer.files[0])});
+$("#b-cam").onclick=async()=>{
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}}});$("#vid").srcObject=stream;$("#cam").hidden=false;$("#snap").focus()}
+ catch(e){note(e.name==="NotAllowedError"?"The browser blocked the camera. Allow it for this page, or add a photo instead.":"No camera was found. Add a photo instead.")}};
+function camStop(){stream?.getTracks().forEach(t=>t.stop());stream=null;$("#cam").hidden=true}
+$("#cam-x").onclick=camStop;
+$("#snap").onclick=()=>{const v=$("#vid");if(!v.videoWidth)return;const p=squeeze(v,v.videoWidth,v.videoHeight);camStop();setPhoto(p);$("#ta").focus()};
+
+/* ---- Settings ---- */
+$("#open-set").onclick=()=>{$("#s-mode").value=S.mode;$("#s-model").value=S.model;$("#s-theme").value=S.theme;$("#set").showModal()};
+$("#s-theme").onchange=e=>{S.theme=e.target.value;theme();save()};
+$("#s-mode").onchange=e=>{S.mode=e.target.value;save();check()};
+$("#s-model").onchange=e=>{S.model=e.target.value;save();check()};
+$("#s-done").onclick=()=>$("#set").close();
+
+$("#go").innerHTML=ICON.send;$("#s-model").innerHTML='<option value="">Automatic</option>';
+route();check();
+</script></body></html>
